@@ -1,122 +1,193 @@
-<!--
-@component
-This is your page!
--->
 <script>
-  // Import all the news furniture components
   import ArticleHeader from '$lib/components/Article/ArticleHeader.svelte';
-  import ArticleBody from '$lib/components/Article/ArticleBody.svelte';
-  import Blockquote from '$lib/components/Article/Blockquote.svelte';
-  import Image from '$lib/components/Media/Image.svelte';
-  import RelatedLinks from '$lib/components/Article/RelatedLinks.svelte';
+  import Map from '$lib/components/Maps/Map.svelte';
+  import MapLayer from '$lib/components/Maps/MapLayer.svelte';
+  import Geocoder from '$lib/components/Maps/Geocoder.svelte';
+  import Legend from '$lib/components/Maps/Legend.svelte';
 
-  // Article metadata
-  let headline = 'Become a force for good. Join our next class.';
-  let byline = 'NYCity News Service';
-  let pubDate = '2026-01-31';
+  let { data } = $props();
+  const { tonnageData, communityDistricts } = data;
 
-  // Related stories
-  const relatedStories = [
-    {
-      headline:
-        "How America's top news organizations escape rigid publishing systems to design beautiful data-driven stories on deadline.",
-      href: 'https://palewi.re/docs/coding-the-news/',
-    },
-    {
-      headline:
-        'How to install, configure and use Visual Studio Code, GitHub and Copilot',
-      href: 'https://palewi.re/docs/coding-the-news/scripts/week-1/',
-    },
-    {
-      headline: 'How to publish a website with Node.JS and GitHub Actions',
-      href: 'https://palewi.re/docs/coding-the-news/scripts/week-2/',
-    },
-  ];
+  let longitude = $state(-74.0);
+  let latitude = $state(40.7);
+  let zoom = $state(11);
+
+  function zoomIn() {
+    zoom = Math.min(zoom + 1, 22);
+  }
+
+  function zoomOut() {
+    zoom = Math.max(zoom - 1, 0);
+  }
 </script>
 
-<!-- This sets the page title in the browser tab -->
-<svelte:head>
-  <title>{headline} | NYCity News Service</title>
-  <meta
-    name="description"
-    content="At the Craig Newmark Graduate School of Journalism at the City University of New York, change is in our DNA. That comes of being born in 2006, as the digital revolution was transforming our profession in ways none of us could have imagined."
-  />
-</svelte:head>
-
-<!-- Your page content goes here -->
 <div class="container">
-  <!-- Article Header: Headline, byline, and publication date -->
-  <ArticleHeader {headline} {byline} {pubDate} />
-
-  <!-- Lead Image: Animated gif of students at the journalism school -->
-  <Image
-    src="/example-photo.gif"
-    alt="The Craig Newmark Graduate School of Journalism is at 219 West 40th Street in Midtown Manhattan."
-    caption="The Craig Newmark Graduate School of Journalism is at 219 West 40th Street in Midtown Manhattan."
-    credit="Craig Newmark Graduate School of Journalism"
+  <ArticleHeader
+    headline="New York City Sanitation Tonnage"
+    byline="NYCity News Service"
+    pubDate="2026-05-27"
   />
-
-  <!-- Article Body: The main story text with proper typography -->
-  <ArticleBody>
-    <p class="dropcap">
-      At the Craig Newmark Graduate School of Journalism at the City University
-      of New York, change is in our DNA. That comes of being born in 2006, as
-      the digital revolution was transforming our profession in ways none of us
-      could have imagined.
-    </p>
-
+  <p>
+    Every month, the New York City Department of Sanitation collects hundreds of
+    thousands of tons of refuse, recycling, and organics across the five boroughs.
+    The agency divides the city into 59 community districts, each with its own
+    collection totals.
+  </p>
+  <p>
+    Some districts generate far more waste than others. Dense commercial corridors,
+    large residential populations, and proximity to major institutions all play a
+    role in how much trash a neighborhood produces each month.
+  </p>
+  <p>
+    Here's how much refuse has been collected in each community district over the
+    past year:
+  </p>
+  <Geocoder
+    label="Find your neighborhood"
+    placeholder="Enter an address in New York…"
+    onresult={(result) => {
+      longitude = result.lng;
+      latitude = result.lat;
+      zoom = 15;
+    }}
+  />
+  <Map
+    {longitude}
+    {latitude}
+    {zoom}
+    height={600}
+    theme="positron"
+    credit="OpenFreeMap / OpenStreetMap contributors"
+  >
+    <MapLayer
+      id="district-fill"
+      type="fill"
+      data={communityDistricts}
+      paint={{
+        'fill-color': [
+          'step',
+          ['get', 'totalRefuseTons'],
+          '#eef2f9',
+          1000000,
+          '#c2cfe6',
+          1500000,
+          '#8098cc',
+          2000000,
+          '#3366b3',
+          2500000,
+          '#0033a1',
+        ],
+        'fill-opacity': 0.7,
+      }}
+      popup={(feature) => {
+  const p = feature.properties;
+  const cd = parseInt(p.boro_cd);
+  const boroughCode = Math.floor(cd / 100);
+  const districtNum = cd % 100;
+  const boroughNames = {
+    1: 'Manhattan',
+    2: 'Bronx',
+    3: 'Brooklyn',
+    4: 'Queens',
+    5: 'Staten Island',
+  };
+  const boroughName = boroughNames[boroughCode] || 'Unknown';
+  return `<strong>${boroughName} District ${districtNum}</strong><br/>${p.totalRefuseTons?.toLocaleString()} tons of refuse collected`;
+}}
+    />
+    <MapLayer
+      id="district-outline"
+      type="line"
+      data={communityDistricts}
+      paint={{
+        'line-color': '#0033a1',
+        'line-width': 0.5,
+      }}
+    />
+    <div class="zoom-controls">
+      <button onclick={zoomIn}>＋</button>
+      <button onclick={zoomOut}>－</button>
+    </div>
+  </Map>
+  <Legend
+    title="Refuse collected (tons)"
+    mode="threshold"
+    items={[
+      { color: '#eef2f9', to: 999999, label: 'Under 1M' },
+      { color: '#c2cfe6', from: 1000000, to: 1499999, label: '1M – 1.5M' },
+      { color: '#8098cc', from: 1500000, to: 1999999, label: '1.5M – 2M' },
+      { color: '#3366b3', from: 2000000, to: 2499999, label: '2M – 2.5M' },
+      { color: '#0033a1', from: 2500000, label: 'Over 2.5M' },
+    ]}
+  />
+  <div class="methodology">
+    <h3>Methodology</h3>
     <p>
-      We fashioned a school to teach the latest storytelling, entrepreneurial,
-      and technological skills alongside reporting, writing, and ethics. Beyond
-      that, we’ve crafted a culture that spurns complacency, that isn’t afraid
-      to pivot before the ground under us shifts.
+      Refuse tonnage data comes from the New York City Department of Sanitation's
+      <a href="https://data.cityofnewyork.us/City-Government/DSNY-Monthly-Tonnage-Data/ebb7-mvp5">
+        Monthly Tonnage dataset
+      </a>, available on NYC Open Data. The data covers all five boroughs and is
+      reported by community district each month.
     </p>
-
     <p>
-      Our mission is to serve the public interest – by training new journalists
-      from varied economic, racial, and cultural backgrounds who will bring
-      much-needed diversity to newsrooms, by helping mid-career journalists
-      retool their skills, and by partnering with other media organizations to
-      find new paths to excellence.
+      Totals shown on the map represent the cumulative refuse collected across all
+      available months in the dataset. Community district boundaries come from the
+      <a href="https://data.cityofnewyork.us/City-Government/Community-Districts/5crt-au7u">
+        NYC Department of City Planning
+      </a>.
     </p>
-
-    <Blockquote attribution="Craig Newmark Graduate School of Journalism">
-      <p>We invite you to be part of our world.</p>
-    </Blockquote>
-
     <p>
-      Our low tuition rates, along with the added backing of private donors,
-      allow candidates for our master’s degrees in journalism and engagement
-      journalism to receive a world-class education at an affordable price. We
-      also offer a unique bilingual master’s in journalism for students fluent
-      in English and Spanish.
+      Only refuse (regular trash) is shown. The dataset also includes paper recycling,
+      metal/glass/plastic recycling, and organics, which are not reflected in this map.
     </p>
-
-    <p>
-      Our three media centers provide research, training, thought leadership,
-      industry meet-ups, and financial support for quality journalistic work.
-    </p>
-
-    <p>
-      We also offer a robust professional education program through regular
-      evening and weekend workshops. And we support in-depth reporting projects
-      of professional journalists through fellowship grants.
-    </p>
-
-    <p>
-      Classes are led by accomplished full-time faculty and adjuncts, who tap
-      their networks to help students and graduates find internships, freelance
-      opportunities and — the ultimate prize — jobs.
-    </p>
-
-    <p>
-      At a time when our profession is reeling from financial pressures and lack
-      of trust, the Newmark Graduate School of Journalism is committed to
-      producing the next generation of skilled, ethically minded, and diverse
-      journalists.
-    </p>
-  </ArticleBody>
-
-  <!-- Related Stories: Links to other articles -->
-  <RelatedLinks title="Related Stories" links={relatedStories} />
+  </div>
 </div>
+
+<style>
+  .zoom-controls {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    z-index: 10;
+  }
+
+  .zoom-controls button {
+    width: 2rem;
+    height: 2rem;
+    font-size: 1.2rem;
+    line-height: 1;
+    cursor: pointer;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    background: white;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+  }
+
+  .zoom-controls button:hover {
+    background: #f0f0f0;
+  }
+
+  .methodology {
+    margin-top: 2rem;
+    padding: 1rem;
+    background: #f5f5f5;
+    border-left: 4px solid #0033a1;
+    font-size: 0.875rem;
+  }
+
+  .methodology h3 {
+    margin-top: 0;
+    font-size: 1rem;
+  }
+
+  .methodology p {
+    margin-bottom: 0.5rem;
+  }
+
+  .methodology a {
+    color: #0033a1;
+  }
+</style>

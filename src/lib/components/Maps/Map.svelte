@@ -35,18 +35,18 @@ USAGE EXAMPLE:
   };
 
   let {
-    longitude = -74.006, // Map center longitude (default: NYC)
-    latitude = 40.7128, // Map center latitude
-    zoom = 10, // Initial zoom level (0–22)
-    theme = 'liberty', // Basemap theme: 'liberty' | 'bright' | 'positron' | 'fiord' | 'dark'
-    interactive = true, // Allow panning and zooming
-    border = false, // Show an accent border around the map
-    width = null, // Optional explicit width in pixels
-    height = null, // Optional explicit height in pixels
-    aspectRatio = '4 / 3', // Aspect ratio when no explicit height is given
-    caption = '', // Optional caption below the map
+    longitude = -74.006,
+    latitude = 40.7128,
+    zoom = 10,
+    theme = 'liberty',
+    interactive = true,
+    border = false,
+    width = null,
+    height = null,
+    aspectRatio = '4 / 3',
+    caption = '',
     credit = 'OpenFreeMap / OpenStreetMap contributors',
-    children, // Snippet for nested MapLayer components
+    children,
   } = $props();
 
   const styleUrl = $derived(THEME_URLS[theme] ?? THEME_URLS.liberty);
@@ -54,22 +54,17 @@ USAGE EXAMPLE:
   let mapContainer;
   let map = $state(null);
   let mapReady = $state(false);
-
-  // Tracks the style URL currently applied, to avoid redundant setStyle calls
   let appliedStyleUrl = $state(null);
 
-  // Build a descriptive label for screen readers
   const ariaLabel = $derived(
     caption
       ? `Interactive map: ${caption}`
       : `Interactive map centered at ${latitude.toFixed(4)}, ${longitude.toFixed(4)}`
   );
 
-  // Provide the map instance via context so child MapLayer components can use it
   const mapContext = {
     getMap: () => map,
     isReady: () => mapReady,
-    /** Subscribe to style.load events for layer (re-)registration */
     onStyleLoad: (fn) => {
       if (!map) return;
       map.on('style.load', fn);
@@ -117,7 +112,6 @@ USAGE EXAMPLE:
     };
   });
 
-  // Reactively update center and zoom when props change
   $effect(() => {
     if (!map) return;
 
@@ -136,7 +130,6 @@ USAGE EXAMPLE:
     });
   });
 
-  // Reactively update the basemap style when theme changes
   $effect(() => {
     const url = styleUrl;
     if (!map || url === appliedStyleUrl) return;
@@ -156,7 +149,13 @@ USAGE EXAMPLE:
     style:width={width ? `${width}px` : undefined}
     style:height={height ? `${height}px` : undefined}
     style:aspect-ratio={!height ? aspectRatio : undefined}
-  ></div>
+  >
+    <div class="map-overlay">
+      {#if mapReady && children}
+        {@render children()}
+      {/if}
+    </div>
+  </div>
   {#if caption || credit}
     <figcaption class="caption-container">
       {#if caption}
@@ -168,10 +167,6 @@ USAGE EXAMPLE:
     </figcaption>
   {/if}
 </figure>
-
-{#if mapReady && children}
-  {@render children()}
-{/if}
 
 <style lang="scss">
   @use '../../styles' as *;
@@ -187,12 +182,26 @@ USAGE EXAMPLE:
   }
 
   .map-container {
+    position: relative;
     width: 100%;
     display: block;
 
     &.has-border {
       border: var(--border-width-accent) solid var(--color-accent);
       border-radius: var(--border-radius-sm);
+    }
+  }
+
+  .map-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+
+    :global(*) {
+      pointer-events: auto;
     }
   }
 
